@@ -12,13 +12,21 @@
 #     --build-arg COMMIT=$(git rev-parse --short HEAD) \
 #     -t image:tag .
 # ============================================================
+# Stage 1: CA 证书（alpine 安装 ca-certificates 后复制）
+# ============================================================
+FROM alpine:3.20 AS certs
+RUN apk add --no-cache ca-certificates
+
+# ============================================================
+# Stage 2: 最小运行镜像
+# ============================================================
 FROM scratch
 
 ARG VERSION=unknown
 ARG COMMIT=unknown
 
 # CA 证书（用于 HTTPS 请求）
-COPY --from=alpine:3.20 /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+COPY --from=certs /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 
 # 预先构建好的二进制
 COPY bin/media-kernel /app/media-kernel
