@@ -33,6 +33,9 @@ type Service interface {
 
 	// ListAPIKeys 列出当前用户的 API Key。
 	ListAPIKeys(ctx context.Context) (*ListAPIKeysResponse, error)
+
+	// ChangePassword 修改当前用户密码。
+	ChangePassword(ctx context.Context, req *ChangePasswordRequest) (*ChangePasswordResponse, error)
 }
 
 // Client SDK 客户端接口（继承 Service + 认证管理）。

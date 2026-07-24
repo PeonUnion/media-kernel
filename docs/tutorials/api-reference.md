@@ -27,6 +27,7 @@ curl /api/v1/media/search \
 | GET | `/api/v1/channels` | 否 | 渠道列表（含参数定义） |
 | GET | `/api/v1/media/search` | 是 | 搜索资源 |
 | POST | `/api/v1/media/generate` | 是 | 生成内容 |
+| PUT | `/api/v1/auth/password` | 是 | 修改密码 |
 | POST | `/api/v1/apikeys` | 是(管理员) | 创建 API Key |
 | GET | `/api/v1/apikeys` | 是 | 查看 API Key 列表 |
 | GET | `/media/{type}/{id}` | 否 | 资源访问（302/流式） |

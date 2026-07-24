@@ -66,6 +66,16 @@ make build-cli
 ./bin/media-cli login "你的密码"
 ```
 
+### 修改密码
+
+```bash
+# 交互式输入
+./bin/media-cli passwd
+
+# 直接指定
+./bin/media-cli passwd --old-password "旧密码" --new-password "新密码"
+```
+
 ## action-id 工作流
 
 每次操作会生成唯一 `action_id`，状态写入 `/tmp/media-kernel/{action_id}.json`，操作完成后自动清除。便于 AI Agent 追踪异步任务。

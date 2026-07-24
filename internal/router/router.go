@@ -118,6 +118,9 @@ func (r *Router) SetupRoutes() {
 	// 登录（无需认证）
 	r.mux.HandleFunc("POST /api/v1/auth/login", r.handleLogin)
 
+	// 修改密码（需要认证）
+	r.mux.HandleFunc("PUT /api/v1/auth/password", r.authMiddleware.AuthenticateAPIKey(r.handleChangePassword))
+
 	// 获取可用渠道列表
 	r.mux.HandleFunc("GET /api/v1/channels", r.handleChannels)
 
@@ -212,6 +215,44 @@ func (r *Router) handleLogin(w http.ResponseWriter, req *http.Request) {
 		"username": user.Username,
 		"is_admin": user.IsAdmin,
 	})
+}
+
+// handleChangePassword 修改当前用户密码。
+func (r *Router) handleChangePassword(w http.ResponseWriter, req *http.Request) {
+	userID, ok := req.Context().Value(auth.ContextKeyUserID).(uint)
+	if !ok {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "未认证"})
+		return
+	}
+
+	var body struct {
+		OldPassword string `json:"old_password"`
+		NewPassword string `json:"new_password"`
+	}
+	if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "请求格式错误"})
+		return
+	}
+	if body.OldPassword == "" || body.NewPassword == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "旧密码和新密码不能为空"})
+		return
+	}
+	if body.NewPassword == body.OldPassword {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "新密码不能与旧密码相同"})
+		return
+	}
+	if len(body.NewPassword) < 8 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "新密码长度不能少于8位"})
+		return
+	}
+
+	if err := r.authManager.ChangePassword(userID, body.OldPassword, body.NewPassword); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+
+	r.logger.Info("密码已修改", log.Uint("user_id", userID))
+	writeJSON(w, http.StatusOK, map[string]interface{}{"message": "密码修改成功"})
 }
 
 // handleChannels 返回可用渠道列表（含参数定义）。

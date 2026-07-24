@@ -40,7 +40,15 @@ FROM scratch
 # 从 builder 复制 CA 证书，使 HTTPS 请求正常工作
 COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 
-COPY --from=builder /build/media-kernel /media-kernel
+# 二进制置于 /app 下
+COPY --from=builder /build/media-kernel /app/media-kernel
+
+# 数据目录，供用户挂载 volume
+#   docker run -v /host/data:/data ...
+#   --data-dir /data 自动创建 config/ db/ logs/ storage/
+WORKDIR /data
 
 EXPOSE 8080
-ENTRYPOINT ["/media-kernel"]
+VOLUME ["/data"]
+ENTRYPOINT ["/app/media-kernel"]
+CMD ["--data-dir", "/data"]

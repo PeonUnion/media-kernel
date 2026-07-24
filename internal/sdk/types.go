@@ -106,6 +106,17 @@ type ListAPIKeysResponse struct {
 	APIKeys []APIKeyInfo `json:"api_keys"`
 }
 
+// ChangePasswordRequest 修改密码请求。
+type ChangePasswordRequest struct {
+	OldPassword string `json:"old_password"`
+	NewPassword string `json:"new_password"`
+}
+
+// ChangePasswordResponse 修改密码响应。
+type ChangePasswordResponse struct {
+	Message string `json:"message"`
+}
+
 // ErrorResponse API 错误响应。
 type ErrorResponse struct {
 	Error string `json:"error"`

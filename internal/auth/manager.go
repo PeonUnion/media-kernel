@@ -168,6 +168,33 @@ func (m *Manager) GetUser(id uint) (*model.User, error) {
 	return m.userRepo.FindByID(id)
 }
 
+// ChangePassword 修改用户密码。需验证旧密码正确。
+func (m *Manager) ChangePassword(userID uint, oldPassword, newPassword string) error {
+	user, err := m.userRepo.FindByID(userID)
+	if err != nil {
+		return fmt.Errorf("用户不存在")
+	}
+
+	// 验证旧密码
+	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(oldPassword)); err != nil {
+		return fmt.Errorf("旧密码错误")
+	}
+
+	// 新密码加密
+	hashed, err := bcrypt.GenerateFromPassword([]byte(newPassword), bcrypt.DefaultCost)
+	if err != nil {
+		return fmt.Errorf("密码加密失败: %w", err)
+	}
+
+	user.PasswordHash = string(hashed)
+	if err := m.userRepo.Update(user); err != nil {
+		return fmt.Errorf("保存新密码失败: %w", err)
+	}
+
+	m.logger.Info("用户密码已修改", log.Uint("user_id", userID))
+	return nil
+}
+
 // ListAPIKeys 列出指定用户的所有 API Key。
 func (m *Manager) ListAPIKeys(userID uint) ([]model.APIKey, error) {
 	return m.keyRepo.FindByUserID(userID)

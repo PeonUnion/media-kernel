@@ -51,4 +51,10 @@ channels, _ := client.Channels(ctx)
 
 // 健康检查
 health, _ := client.Health(ctx)
+
+// 修改密码
+resp, _ := client.ChangePassword(ctx, &sdk.ChangePasswordRequest{
+    OldPassword: "旧密码",
+    NewPassword: "新密码",
+})
 ```

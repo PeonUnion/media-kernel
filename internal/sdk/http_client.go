@@ -165,6 +165,14 @@ func (c *HTTPClient) ListAPIKeys(ctx context.Context) (*ListAPIKeysResponse, err
 	return &result, nil
 }
 
+func (c *HTTPClient) ChangePassword(ctx context.Context, req *ChangePasswordRequest) (*ChangePasswordResponse, error) {
+	var result ChangePasswordResponse
+	if err := c.put(ctx, "/api/v1/auth/password", req, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
 func (c *HTTPClient) SetAPIKey(key string) {
 	c.apiKey = key
 }
@@ -181,6 +189,18 @@ func (c *HTTPClient) GetFileURL(fileID, mediaType string) string {
 
 func (c *HTTPClient) get(ctx context.Context, path string, result interface{}) error {
 	return c.do(ctx, http.MethodGet, path, nil, result)
+}
+
+func (c *HTTPClient) put(ctx context.Context, path string, body interface{}, result interface{}) error {
+	var reqBody io.Reader
+	if body != nil {
+		data, err := json.Marshal(body)
+		if err != nil {
+			return fmt.Errorf("sdk: 序列化请求体失败: %w", err)
+		}
+		reqBody = bytes.NewReader(data)
+	}
+	return c.do(ctx, http.MethodPut, path, reqBody, result)
 }
 
 func (c *HTTPClient) post(ctx context.Context, path string, body interface{}, result interface{}) error {
