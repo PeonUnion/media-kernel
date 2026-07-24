@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/mark3labs/mcp-go/mcp"
@@ -47,68 +48,30 @@ func NewServer(
 }
 
 // registerTools 向 MCP Client 宣告工具。
-// 使用 v0.5.0 API: NewTool(name, description, inputSchema map[string]interface{})
+// 使用 v0.57.0 API: NewTool(name, opts... ToolOption)
 func (s *Server) registerTools() {
 	// media_search 工具
 	searchTool := mcp.NewTool("media_search",
-		"根据描述查询免费多媒体资源（图片/音频/视频）",
-		map[string]interface{}{
-			"channel": map[string]interface{}{
-				"type":        "string",
-				"description": "插件渠道名称",
-			},
-			"media_type": map[string]interface{}{
-				"type":        "string",
-				"description": "媒体类型",
-				"enum":        []string{"image", "audio", "video"},
-			},
-			"query": map[string]interface{}{
-				"type":        "string",
-				"description": "搜索关键词",
-			},
-			"page": map[string]interface{}{
-				"type":        "integer",
-				"description": "分页页码",
-			},
-			"per_page": map[string]interface{}{
-				"type":        "integer",
-				"description": "每页数量",
-			},
-		},
+		mcp.WithDescription("根据描述查询免费多媒体资源（图片/音频/视频）"),
+		mcp.WithString("channel", mcp.Required(), mcp.Description("插件渠道名称")),
+		mcp.WithString("media_type", mcp.Required(),
+			mcp.Description("媒体类型: image / audio / video")),
+		mcp.WithString("query", mcp.Required(), mcp.Description("搜索关键词")),
+		mcp.WithInteger("page", mcp.Description("分页页码")),
+		mcp.WithInteger("per_page", mcp.Description("每页数量")),
 	)
 
 	// media_generate 工具
 	generateTool := mcp.NewTool("media_generate",
-		"使用 AI 生成指定的多媒体内容",
-		map[string]interface{}{
-			"channel": map[string]interface{}{
-				"type":        "string",
-				"description": "插件渠道名称",
-			},
-			"media_type": map[string]interface{}{
-				"type":        "string",
-				"description": "媒体类型",
-			},
-			"prompt": map[string]interface{}{
-				"type":        "string",
-				"description": "生成提示词",
-			},
-			"size": map[string]interface{}{
-				"type":        "string",
-				"description": "生成尺寸（如图片: 1024x1024）",
-			},
-			"duration": map[string]interface{}{
-				"type":        "integer",
-				"description": "生成时长（音频/视频，单位秒）",
-			},
-			"voice": map[string]interface{}{
-				"type":        "string",
-				"description": "语音类型（音频生成）",
-			},
-		},
+		mcp.WithDescription("使用 AI 生成指定的多媒体内容"),
+		mcp.WithString("channel", mcp.Required(), mcp.Description("插件渠道名称")),
+		mcp.WithString("media_type", mcp.Required(), mcp.Description("媒体类型")),
+		mcp.WithString("prompt", mcp.Required(), mcp.Description("生成提示词")),
+		mcp.WithString("size", mcp.Description("生成尺寸（如图片: 1024x1024）")),
+		mcp.WithInteger("duration", mcp.Description("生成时长（音频/视频，单位秒）")),
+		mcp.WithString("voice", mcp.Description("语音类型（音频生成）")),
 	)
 
-	// v0.5.0 的 handler 签名: func(arguments map[string]interface{}) (*mcp.CallToolResult, error)
 	s.mcpServer.AddTool(searchTool, s.handleMediaSearch)
 	s.mcpServer.AddTool(generateTool, s.handleMediaGenerate)
 
@@ -116,7 +79,12 @@ func (s *Server) registerTools() {
 }
 
 // handleMediaSearch 处理 MCP media_search 工具调用。
-func (s *Server) handleMediaSearch(arguments map[string]interface{}) (*mcp.CallToolResult, error) {
+// v0.57.0 handler 签名: func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error)
+func (s *Server) handleMediaSearch(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	arguments, _ := request.Params.Arguments.(map[string]interface{})
+	if arguments == nil {
+		arguments = make(map[string]interface{})
+	}
 	channel, _ := arguments["channel"].(string)
 	mediaType, _ := arguments["media_type"].(string)
 	query, _ := arguments["query"].(string)
@@ -155,7 +123,11 @@ func (s *Server) handleMediaSearch(arguments map[string]interface{}) (*mcp.CallT
 }
 
 // handleMediaGenerate 处理 MCP media_generate 工具调用。
-func (s *Server) handleMediaGenerate(arguments map[string]interface{}) (*mcp.CallToolResult, error) {
+func (s *Server) handleMediaGenerate(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	arguments, _ := request.Params.Arguments.(map[string]interface{})
+	if arguments == nil {
+		arguments = make(map[string]interface{})
+	}
 	channel, _ := arguments["channel"].(string)
 	mediaType, _ := arguments["media_type"].(string)
 	prompt, _ := arguments["prompt"].(string)
@@ -244,10 +216,8 @@ func (s *Server) ServeStdio() error {
 }
 
 // StartSSEWithAddr 在指定地址上启动独立的 SSE HTTP 服务器。
-// 由于 mcp-go v0.5.0 的 SSEServer 内部路由（/sse, /message）是固定的，
-// 推荐使用独立地址启动 SSE 服务器，而非嵌入现有 HTTP mux。
 func (s *Server) StartSSEWithAddr(addr string) error {
 	s.logger.Info("MCP SSE 服务器启动", log.String("address", addr))
-	sseServer := server.NewSSEServer(s.mcpServer, "http://"+addr)
+	sseServer := server.NewSSEServer(s.mcpServer, server.WithBaseURL("http://"+addr))
 	return sseServer.Start(addr)
 }
