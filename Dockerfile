@@ -1,7 +1,7 @@
 # ============================================================
 # Stage 1: 构建前端
 # ============================================================
-FROM node:20-alpine AS frontend
+FROM node:22-alpine AS frontend
 
 WORKDIR /build/web
 COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./
@@ -13,7 +13,7 @@ RUN corepack enable && pnpm build
 # ============================================================
 # Stage 2: 编译 Go 服务端（嵌入前端 dist）
 # ============================================================
-FROM golang:1.23-alpine AS builder
+FROM golang:1.24-alpine AS builder
 
 RUN apk add --no-cache gcc musl-dev ca-certificates
 
