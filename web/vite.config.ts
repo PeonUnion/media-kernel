@@ -12,6 +12,14 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'element-plus': ['element-plus', '@element-plus/icons-vue'],
+        },
+      },
+    },
+    chunkSizeWarningLimit: 600,
   },
   server: {
     proxy: {

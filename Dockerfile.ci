@@ -1,0 +1,38 @@
+# ============================================================
+# Dockerfile.ci — CI 构建专用
+#
+# 与 Dockerfile 不同，此文件假定前端 dist 和二进制已预先构建好
+# 通过构建上下文（COPY）传入，避免在 Docker 内重复编译。
+#
+# 用法：
+#   cp -r web/dist internal/web/dist/
+#   CGO_ENABLED=0 go build -o bin/media-kernel ./cmd/server/
+#   docker build -f Dockerfile.ci \
+#     --build-arg VERSION=v0.0.1-beta-01 \
+#     --build-arg COMMIT=$(git rev-parse --short HEAD) \
+#     -t image:tag .
+# ============================================================
+FROM scratch
+
+ARG VERSION=unknown
+ARG COMMIT=unknown
+
+# CA 证书（用于 HTTPS 请求）
+COPY --from=alpine:3.20 /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+
+# 预先构建好的二进制
+COPY bin/media-kernel /app/media-kernel
+
+# 镜像元数据
+LABEL org.opencontainers.image.title="media-kernel"
+LABEL org.opencontainers.image.description="多媒体资源插件化检索与生成系统"
+LABEL org.opencontainers.image.version="${VERSION}"
+LABEL org.opencontainers.image.revision="${COMMIT}"
+LABEL org.opencontainers.image.source="https://github.com/PeonUnion/media-kernel"
+LABEL org.opencontainers.image.licenses="GPL-3.0"
+
+WORKDIR /data
+EXPOSE 8080
+VOLUME ["/data"]
+ENTRYPOINT ["/app/media-kernel"]
+CMD ["--data-dir", "/data"]
