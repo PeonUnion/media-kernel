@@ -24,12 +24,15 @@ FROM scratch
 
 ARG VERSION=unknown
 ARG COMMIT=unknown
+# buildx 自动注入的目标平台，用于选择对应二进制
+ARG TARGETOS
+ARG TARGETARCH
 
 # CA 证书（用于 HTTPS 请求）
 COPY --from=certs /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 
-# 预先构建好的二进制
-COPY bin/media-kernel /app/media-kernel
+# 预先构建好的二进制（多架构：bin/media-kernel-linux-amd64 / linux-arm64）
+COPY bin/media-kernel-${TARGETOS}-${TARGETARCH} /app/media-kernel
 
 # 镜像元数据
 LABEL org.opencontainers.image.title="media-kernel"

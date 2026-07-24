@@ -143,7 +143,22 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: server-linux-amd64
-          path: bin/
+          path: bin-tmp-amd64/
+
+      - name: Download server binary (linux/arm64)
+        uses: actions/download-artifact@v4
+        with:
+          name: server-linux-arm64
+          path: bin-tmp-arm64/
+
+      - name: Rename binaries for multi-arch build
+        run: |
+          mkdir -p bin
+          find bin-tmp-amd64 -type f -name "media-server*" -exec cp {} bin/media-kernel-linux-amd64 \;
+          find bin-tmp-arm64 -type f -name "media-server*" -exec cp {} bin/media-kernel-linux-arm64 \;
+          chmod +x bin/media-kernel-*
+          ls -la bin/
+          rm -rf bin-tmp-amd64 bin-tmp-arm64
 
       - name: Download frontend dist
         uses: actions/download-artifact@v4
@@ -186,7 +201,7 @@ jobs:
           context: .
           file: ./Dockerfile.ci
           push: true
-          platforms: linux/amd64
+          platforms: linux/amd64,linux/arm64
           tags: ${{ steps.docker_tags.outputs.tags }}
           build-args: |
             VERSION=${{ github.ref_name }}
