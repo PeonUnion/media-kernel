@@ -149,14 +149,14 @@ type pexelsVideoUser struct {
 }
 
 type pexelsVideo struct {
-	ID          int              `json:"id"`
-	Width       int              `json:"width"`
-	Height      int              `json:"height"`
-	URL         string           `json:"url"`
-	Image       string           `json:"image"`
-	Duration    float64          `json:"duration"`
-	User        pexelsVideoUser  `json:"user"`
-	VideoFiles  []pexelsVideoFile `json:"video_files"`
+	ID         int               `json:"id"`
+	Width      int               `json:"width"`
+	Height     int               `json:"height"`
+	URL        string            `json:"url"`
+	Image      string            `json:"image"`
+	Duration   float64           `json:"duration"`
+	User       pexelsVideoUser   `json:"user"`
+	VideoFiles []pexelsVideoFile `json:"video_files"`
 }
 
 type pexelsVideoResponse struct {

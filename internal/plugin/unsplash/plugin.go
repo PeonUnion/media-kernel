@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	searchURL     = "https://api.unsplash.com/search/photos"
+	searchURL      = "https://api.unsplash.com/search/photos"
 	defaultTimeout = 30 * time.Second
 	defaultPerPage = 20
 	maxPerPage     = 30
@@ -119,9 +119,9 @@ type unsplashURLs struct {
 }
 
 type unsplashLinks struct {
-	Download        string `json:"download"`
+	Download         string `json:"download"`
 	DownloadLocation string `json:"download_location"`
-	HTML            string `json:"html"`
+	HTML             string `json:"html"`
 }
 
 type unsplashTag struct {
@@ -129,23 +129,23 @@ type unsplashTag struct {
 }
 
 type unsplashResult struct {
-	ID            string        `json:"id"`
-	Width         int           `json:"width"`
-	Height        int           `json:"height"`
-	Color         string        `json:"color"`
-	Description   string        `json:"description"`
-	AltDescription string       `json:"alt_description"`
-	URLs          unsplashURLs  `json:"urls"`
-	Links         unsplashLinks `json:"links"`
-	User          unsplashUser  `json:"user"`
-	Tags          []unsplashTag `json:"tags"`
-	Likes         int           `json:"likes"`
+	ID             string        `json:"id"`
+	Width          int           `json:"width"`
+	Height         int           `json:"height"`
+	Color          string        `json:"color"`
+	Description    string        `json:"description"`
+	AltDescription string        `json:"alt_description"`
+	URLs           unsplashURLs  `json:"urls"`
+	Links          unsplashLinks `json:"links"`
+	User           unsplashUser  `json:"user"`
+	Tags           []unsplashTag `json:"tags"`
+	Likes          int           `json:"likes"`
 }
 
 type unsplashSearchResponse struct {
-	Total      int               `json:"total"`
-	TotalPages int               `json:"total_pages"`
-	Results    []unsplashResult  `json:"results"`
+	Total      int              `json:"total"`
+	TotalPages int              `json:"total_pages"`
+	Results    []unsplashResult `json:"results"`
 }
 
 // ---------- 搜索实现 ----------
@@ -267,16 +267,16 @@ func (p *unsplashPlugin) resultToItem(ctx *plugin.ActionContext, r unsplashResul
 		SourceID: r.ID,
 		Title:    title,
 		Metadata: map[string]any{
-			"license":       "Unsplash License (免费可商用，无需署名)",
-			"author":        r.User.Name,
+			"license":         "Unsplash License (免费可商用，无需署名)",
+			"author":          r.User.Name,
 			"author_username": r.User.Username,
-			"width":         r.Width,
-			"height":        r.Height,
-			"color":         r.Color,
-			"tags":          tags,
-			"likes":         r.Likes,
-			"external_url":  r.Links.HTML,
-			"image_url":     fileURL,
+			"width":           r.Width,
+			"height":          r.Height,
+			"color":           r.Color,
+			"tags":            tags,
+			"likes":           r.Likes,
+			"external_url":    r.Links.HTML,
+			"image_url":       fileURL,
 		},
 	}, nil
 }

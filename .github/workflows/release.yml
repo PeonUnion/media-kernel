@@ -290,10 +290,17 @@ jobs:
           echo "--- release notes ---"
           cat /tmp/release-notes.md
 
-      - name: Download all binary artifacts
+      - name: Download binary artifacts (server)
         uses: actions/download-artifact@v4
         with:
           path: /tmp/release-artifacts/
+          pattern: server-*
+
+      - name: Download binary artifacts (cli)
+        uses: actions/download-artifact@v4
+        with:
+          path: /tmp/release-artifacts/
+          pattern: cli-*
 
       - name: Organize artifacts for release
         run: |
