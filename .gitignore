@@ -24,9 +24,37 @@ profile.cov
 go.work
 go.work.sum
 
-# env file
+# Project-specific — runtime / generated
+bin/
+internal/web/dist/
+config.yaml
+configs/*.yaml
+!configs/*.yaml.example
+data/
+storage/
+logs/
+plugins/*
+!plugins/README.md
 .env
+.dev.pid
+dev-data/
+tmp/
 
-# Editor/IDE
-# .idea/
-# .vscode/
+# Node / Frontend
+web/node_modules/
+web/dist/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# TypeScript build info
+*.tsbuildinfo
+
+# Editor / IDE
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+*.code-workspace

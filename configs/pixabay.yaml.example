@@ -1,0 +1,5 @@
+# Pixabay 插件配置（示例）
+# 复制此文件为 pixabay.yaml 并填入你的 API Key
+# 注册获取: https://pixabay.com/api/docs/
+credentials:
+  api_key: "填入你的 Pixabay API Key"
