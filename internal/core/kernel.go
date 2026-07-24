@@ -110,7 +110,7 @@ func (k *Kernel) initDatabase() error {
 	sqlDB.SetMaxOpenConns(k.cfg.Database.MaxOpenConns)
 	sqlDB.SetMaxIdleConns(k.cfg.Database.MaxIdleConns)
 	sqlDB.SetConnMaxLifetime(time.Hour)
-	db.AutoMigrate(&model.User{}, &model.APIKey{}, &model.MediaFile{}, &model.PluginRegistry{})
+	db.AutoMigrate(&model.User{}, &model.APIKey{}, &model.MediaFile{}, &model.PluginRegistry{}, &model.SystemSetting{})
 	k.db = db
 	k.logger.Info("数据库已初始化")
 	return nil
@@ -121,6 +121,7 @@ func (k *Kernel) initAuth() error {
 	k.authMgr = auth.NewManager(
 		repository.NewUserRepository(k.db),
 		repository.NewAPIKeyRepository(k.db),
+		repository.NewSettingRepository(k.db),
 		k.logger,
 	)
 	password, _ := k.authMgr.InitializeAdmin()
@@ -241,11 +242,15 @@ func (k *Kernel) initMCPServer() error {
 }
 
 func (k *Kernel) initRouter() {
-	authMiddleware := auth.NewMiddleware(k.authMgr, k.cfg.Auth.JWTSecret)
-	jwtSecret := k.cfg.Auth.JWTSecret
-	if jwtSecret == "" {
-		jwtSecret = "media-kernel-default-secret"
+	jwtSecret, err := k.authMgr.InitJWTSecret()
+	if err != nil {
+		k.logger.Warn("JWT Secret 初始化失败，使用配置中的密钥", log.ErrorField(err))
+		jwtSecret = k.cfg.Auth.JWTSecret
+		if jwtSecret == "" {
+			jwtSecret = "media-kernel-default-secret"
+		}
 	}
+	authMiddleware := auth.NewMiddleware(k.authMgr, jwtSecret)
 	k.router = router.NewRouter(k.pluginMgr, authMiddleware, k.authMgr, k.mediaHandler, jwtSecret, k.version, k.commit, k.logger)
 	k.router.SetupRoutes()
 

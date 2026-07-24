@@ -18,19 +18,26 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
+const (
+	// SettingKeyJWTSecret 数据库中存储 JWT Secret 的键名。
+	SettingKeyJWTSecret = "jwt_secret"
+)
+
 // Manager 认证管理器，负责管理员初始化、口令验证与 API Key 管理。
 type Manager struct {
-	userRepo *repository.UserRepository
-	keyRepo  *repository.APIKeyRepository
-	logger   log.Logger
+	userRepo  *repository.UserRepository
+	keyRepo   *repository.APIKeyRepository
+	settingRepo *repository.SettingRepository
+	logger    log.Logger
 }
 
 // NewManager 创建认证管理器。
-func NewManager(userRepo *repository.UserRepository, keyRepo *repository.APIKeyRepository, logger log.Logger) *Manager {
+func NewManager(userRepo *repository.UserRepository, keyRepo *repository.APIKeyRepository, settingRepo *repository.SettingRepository, logger log.Logger) *Manager {
 	return &Manager{
-		userRepo: userRepo,
-		keyRepo:  keyRepo,
-		logger:   logger,
+		userRepo:    userRepo,
+		keyRepo:     keyRepo,
+		settingRepo: settingRepo,
+		logger:      logger,
 	}
 }
 
@@ -161,6 +168,31 @@ func generateRandomPassword(length int) (string, error) {
 		result[i] = charset[n.Int64()]
 	}
 	return string(result), nil
+}
+
+// InitJWTSecret 获取或初始化 JWT Secret。
+// 首次启动时自动生成 64 字符随机密钥并存入数据库，后续从数据库读取。
+func (m *Manager) InitJWTSecret() (string, error) {
+	secret, err := m.settingRepo.Get(SettingKeyJWTSecret)
+	if err != nil {
+		return "", fmt.Errorf("读取 JWT Secret 失败: %w", err)
+	}
+	if secret != "" {
+		return secret, nil
+	}
+
+	// 生成 64 字符随机密钥
+	secret, err = generateRandomPassword(64)
+	if err != nil {
+		return "", fmt.Errorf("生成 JWT Secret 失败: %w", err)
+	}
+
+	if err := m.settingRepo.Set(SettingKeyJWTSecret, secret); err != nil {
+		return "", fmt.Errorf("保存 JWT Secret 失败: %w", err)
+	}
+
+	m.logger.Info("JWT Secret 已自动生成并保存到数据库")
+	return secret, nil
 }
 
 // GetUser 根据用户 ID 查找用户。
