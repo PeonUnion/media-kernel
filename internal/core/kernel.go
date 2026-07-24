@@ -27,8 +27,21 @@ import (
 	"gorm.io/gorm"
 )
 
+// KernelOption 内核配置选项。
+type KernelOption func(*Kernel)
+
+// WithVersion 设置版本信息。
+func WithVersion(version, commit string) KernelOption {
+	return func(k *Kernel) {
+		k.version = version
+		k.commit = commit
+	}
+}
+
 // Kernel 系统内核。
 type Kernel struct {
+	version      string
+	commit       string
 	cfg          *config.Config
 	logger       log.Logger
 	db           *gorm.DB
@@ -40,8 +53,11 @@ type Kernel struct {
 	httpSrv      *http.Server
 }
 
-func NewKernel(dataDir string) (*Kernel, error) {
+func NewKernel(dataDir string, opts ...KernelOption) (*Kernel, error) {
 	k := &Kernel{}
+	for _, opt := range opts {
+		opt(k)
+	}
 	cfg, err := config.Load(dataDir)
 	if err != nil {
 		return nil, fmt.Errorf("加载配置失败: %w", err)
@@ -230,7 +246,7 @@ func (k *Kernel) initRouter() {
 	if jwtSecret == "" {
 		jwtSecret = "media-kernel-default-secret"
 	}
-	k.router = router.NewRouter(k.pluginMgr, authMiddleware, k.authMgr, k.mediaHandler, jwtSecret, k.logger)
+	k.router = router.NewRouter(k.pluginMgr, authMiddleware, k.authMgr, k.mediaHandler, jwtSecret, k.version, k.commit, k.logger)
 	k.router.SetupRoutes()
 
 	if k.cfg.MCP.Enabled && k.cfg.MCP.Mode == "sse" && k.mcpServer != nil {

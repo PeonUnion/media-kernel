@@ -9,6 +9,12 @@ import (
 	"github.com/peon-union/media-kernel/internal/core"
 )
 
+// 编译时注入：go build -ldflags "-X main.version=${VERSION} -X main.commit=${COMMIT}"
+var (
+	version = "dev"
+	commit  = "unknown"
+)
+
 func main() {
 	var dataDir string
 	flag.StringVar(&dataDir, "data-dir", "", "运行数据目录（自动创建 config/logs/db 子目录）")
@@ -40,7 +46,7 @@ func main() {
 	}
 
 	// 创建并初始化内核
-	kernel, err := core.NewKernel(dataDir)
+	kernel, err := core.NewKernel(dataDir, core.WithVersion(version, commit))
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "创建内核失败: %v\n", err)
 		os.Exit(1)

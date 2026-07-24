@@ -5,11 +5,15 @@ all: frontend build
 
 # 编译 Go 后端
 build:
-	CGO_ENABLED=0 go build -o ./bin/media-kernel ./cmd/server/
+	CGO_ENABLED=0 go build \
+		-ldflags "-X main.version=$$(git describe --tags --always 2>/dev/null || echo dev) -X main.commit=$$(git rev-parse --short HEAD 2>/dev/null || echo unknown)" \
+		-o ./bin/media-kernel ./cmd/server/
 
 # 编译 CLI 工具
 build-cli:
-	CGO_ENABLED=0 go build -o ./bin/media-cli ./cmd/cli/
+	CGO_ENABLED=0 go build \
+		-ldflags "-X main.version=$$(git describe --tags --always 2>/dev/null || echo dev) -X main.commit=$$(git rev-parse --short HEAD 2>/dev/null || echo unknown)" \
+		-o ./bin/media-cli ./cmd/cli/
 
 # 编译全部二进制
 build-all: build build-cli

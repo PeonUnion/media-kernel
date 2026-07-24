@@ -24,6 +24,8 @@ type Router struct {
 	authManager    *auth.Manager
 	mediaHandler   *media.Dispatcher
 	jwtSecret      string
+	version        string
+	commit         string
 	logger         log.Logger
 	webHandler     http.Handler
 }
@@ -35,6 +37,8 @@ func NewRouter(
 	authManager *auth.Manager,
 	mediaHandler *media.Dispatcher,
 	jwtSecret string,
+	version string,
+	commit string,
 	logger log.Logger,
 ) *Router {
 	r := &Router{
@@ -44,6 +48,8 @@ func NewRouter(
 		authManager:    authManager,
 		mediaHandler:   mediaHandler,
 		jwtSecret:      jwtSecret,
+		version:        version,
+		commit:         commit,
 		logger:         logger,
 	}
 	r.initWebHandler()
@@ -175,7 +181,8 @@ func (lrw *loggingResponseWriter) WriteHeader(code int) {
 func (r *Router) handleHealth(w http.ResponseWriter, req *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]interface{}{
 		"status":  "ok",
-		"version": "2.5.0",
+		"version": r.version,
+		"commit":  r.commit,
 		"time":    time.Now().UTC().Format(time.RFC3339),
 	})
 }
