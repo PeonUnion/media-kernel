@@ -145,6 +145,26 @@ func (c *HTTPClient) Channels(ctx context.Context) (*ChannelsResponse, error) {
 	return &result, nil
 }
 
+func (c *HTTPClient) CreateAPIKey(ctx context.Context, req *CreateAPIKeyRequest) (*CreateAPIKeyResponse, error) {
+	body := map[string]string{}
+	if req.Description != "" {
+		body["description"] = req.Description
+	}
+	var result CreateAPIKeyResponse
+	if err := c.post(ctx, "/api/v1/apikeys", body, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+func (c *HTTPClient) ListAPIKeys(ctx context.Context) (*ListAPIKeysResponse, error) {
+	var result ListAPIKeysResponse
+	if err := c.get(ctx, "/api/v1/apikeys", &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
 func (c *HTTPClient) SetAPIKey(key string) {
 	c.apiKey = key
 }

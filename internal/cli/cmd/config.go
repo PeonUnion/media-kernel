@@ -36,17 +36,29 @@ var configSetCmd = &cobra.Command{
 		key := args[0]
 		value := args[1]
 
-		state := map[string]interface{}{
-			"action":    "config_set",
-			"action_id": genActionID(),
-			"key":       key,
-			"value":     value,
-			"status":    "completed",
+		// 加载现有配置
+		cfg, err := loadCLIConfig()
+		if err != nil {
+			return fmt.Errorf("加载配置失败: %w", err)
 		}
-		writeActionState("config", state)
+
+		switch key {
+		case "api-url", "api_url", "endpoint":
+			cfg.APIURL = value
+		case "api-key", "api_key":
+			cfg.APIKey = value
+		case "token":
+			cfg.Token = value
+		default:
+			return fmt.Errorf("不支持的配置项: %s（支持: api-url, api-key, token）", key)
+		}
+
+		if err := saveCLIConfig(cfg); err != nil {
+			return err
+		}
 
 		if outputJSON {
-			data, _ := jsonMarshal(state)
+			data, _ := jsonMarshal(map[string]string{"key": key, "value": value, "status": "ok"})
 			fmt.Println(string(data))
 		} else {
 			fmt.Printf("✅ 已设置 %s = %s\n", key, value)

@@ -1,0 +1,322 @@
+# ============================================================
+# Release Workflow — media-kernel
+# 触发方式：推送符合 v* 格式的 tag
+# Tag 规范：
+#   v1.0.0        — 正式版
+#   v1.0.1        — Patch（仅修复）
+#   v1.1.0-beta.1 — 预览版（仅 beta，不含 alpha/rc）
+# ============================================================
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  # ============================================================
+  # Job 1: 构建前端 — 产出给后端嵌入
+  # ============================================================
+  frontend:
+    name: Build Frontend
+    runs-on: ubuntu-latest
+    outputs:
+      dist-hash: ${{ steps.hash.outputs.value }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install pnpm
+        run: corepack enable && corepack prepare pnpm@latest --activate
+
+      - name: Install dependencies
+        run: |
+          cd web
+          pnpm install --frozen-lockfile
+
+      - name: Build frontend
+        run: |
+          cd web
+          pnpm build
+
+      - name: Copy to embed directory
+        run: |
+          rm -rf internal/web/dist
+          cp -r web/dist internal/web/dist
+
+      - name: Hash dist for cache key
+        id: hash
+        run: echo "value=$(find internal/web/dist -type f -exec md5sum {} + | md5sum | cut -d' ' -f1)" >> $GITHUB_OUTPUT
+
+      - name: Upload frontend dist
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: internal/web/dist/
+          retention-days: 1
+
+  # ============================================================
+  # Job 2: 编译 Go 二进制（server + cli × 多平台）
+  # ============================================================
+  build:
+    name: Build ${{ matrix.binary }}/${{ matrix.goos }}/${{ matrix.goarch }}
+    needs: frontend
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        binary: [server, cli]
+        goos: [linux, darwin, windows]
+        goarch: [amd64, arm64]
+        exclude:
+          - goos: windows
+            goarch: arm64
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+
+      - name: Download frontend dist
+        if: matrix.binary == 'server'
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: internal/web/dist/
+
+      - name: Verify frontend dist exists
+        if: matrix.binary == 'server'
+        run: |
+          if [ ! -f internal/web/dist/index.html ]; then
+            echo "错误: 前端构建产物缺失 (internal/web/dist/index.html)"
+            exit 1
+          fi
+
+      - name: Build binary
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: 0
+        run: |
+          BINARY_NAME="media-${{ matrix.binary }}"
+          # Windows 加 .exe 后缀
+          if [ "${{ matrix.goos }}" = "windows" ]; then
+            BINARY_NAME="${BINARY_NAME}.exe"
+          fi
+          go build \
+            -ldflags "-X main.version=${GITHUB_REF_NAME} -X main.commit=${GITHUB_SHA::8}" \
+            -o "bin/${BINARY_NAME}" \
+            "./cmd/${{ matrix.binary }}/"
+
+      - name: Upload binary artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.binary }}-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: bin/media-*
+          retention-days: 7
+
+  # ============================================================
+  # Job 3: 构建并推送 Docker 镜像（仅 server）
+  # ============================================================
+  docker:
+    name: Build Docker Image
+    needs: frontend
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download frontend dist
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: internal/web/dist/
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compute Docker tags
+        id: docker_tags
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"  # 去掉 v 前缀
+          IMAGE="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}"
+          TAGS=()
+
+          if [[ "${{ github.ref_name }}" == *-beta* ]]; then
+            # 预览版：仅打精确版本标签
+            TAGS+=("${IMAGE}:${{ github.ref_name }}")
+          else
+            # 正式版 / Patch
+            MAJOR="${TAG%%.*}"               # 1
+            MINOR="${TAG#*.}"; MINOR="${MINOR%.*}"  # 0
+            TAGS+=("${IMAGE}:${{ github.ref_name }}")     # v1.0.0
+            TAGS+=("${IMAGE}:v${MAJOR}.${MINOR}")         # v1.0
+            TAGS+=("${IMAGE}:latest")                      # latest
+          fi
+
+          echo "tags=$(IFS=,; echo "${TAGS[*]}")" >> $GITHUB_OUTPUT
+          echo "Generated tags: $(IFS=,; echo "${TAGS[*]}")"
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          platforms: linux/amd64,linux/arm64
+          tags: ${{ steps.docker_tags.outputs.tags }}
+          build-args: |
+            VERSION=${{ github.ref_name }}
+            COMMIT=${{ github.sha }}
+
+  # ============================================================
+  # Job 4: 生成 Release Notes + 创建 GitHub Release
+  # ============================================================
+  release:
+    name: Create Release
+    needs: [build, docker]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # 获取全部历史，用于生成 changelog
+
+      - name: Determine version type and previous tag
+        id: version_info
+        run: |
+          TAG="${{ github.ref_name }}"
+          echo "tag=${TAG}" >> $GITHUB_OUTPUT
+
+          if [[ "${TAG}" == *-beta* ]]; then
+            TYPE="beta"
+          else
+            TYPE="stable"
+          fi
+          echo "type=${TYPE}" >> $GITHUB_OUTPUT
+
+          # 确定对比基准的 tag
+          if [ "${TYPE}" = "stable" ]; then
+            # 提取 major.minor
+            MAJOR_MINOR=$(echo "${TAG#v}" | sed 's/\.[0-9]*$//')
+            # 查找同 minor 系列的上一个 tag
+            PREV=$(git tag --list "v${MAJOR_MINOR}.*" --sort=-v:refname | head -2 | tail -1)
+            if [ -z "$PREV" ]; then
+              # 无同 minor 历史，对比上一个任意正式版
+              PREV=$(git tag --list --sort=-v:refname | grep -v beta | head -1)
+            fi
+          else
+            # 预览版：对比任意上一个 tag
+            PREV=$(git tag --list --sort=-v:refname | head -1)
+          fi
+
+          if [ -z "$PREV" ] || [ "$PREV" = "${TAG}" ]; then
+            echo "prev_tag=" >> $GITHUB_OUTPUT
+            echo "is_first=true" >> $GITHUB_OUTPUT
+          else
+            echo "prev_tag=${PREV}" >> $GITHUB_OUTPUT
+            echo "is_first=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Generate release notes
+        id: release_notes
+        run: |
+          TAG="${{ steps.version_info.outputs.tag }}"
+          TYPE="${{ steps.version_info.outputs.type }}"
+          PREV="${{ steps.version_info.outputs.prev_tag }}"
+          IS_FIRST="${{ steps.version_info.outputs.is_first }}"
+
+          NOTES="# media-kernel ${TAG}\n\n"
+
+          # 版本类型标记
+          if [ "${TYPE}" = "beta" ]; then
+            NOTES="${NOTES}> ⚠️ 此版本为预览版（beta），请勿用于生产环境\n\n"
+          fi
+
+          # 变更日志
+          if [ "${IS_FIRST}" = "true" ]; then
+            NOTES="${NOTES}## 🚀 初始发布\n\n首次发布。\n"
+          else
+            NOTES="${NOTES}## 📋 自 ${PREV} 以来的变更\n\n"
+            # 生成 commit 日志
+            COMMITS=$(git log "${PREV}..${TAG}" --oneline --no-decorate)
+            if [ -z "$COMMITS" ]; then
+              COMMITS=$(git log --oneline --no-decorate -20 "${TAG}")
+            fi
+            NOTES="${NOTES}\`\`\`\n${COMMITS}\n\`\`\`\n\n"
+          fi
+
+          # 构建信息
+          NOTES="${NOTES}## 📦 下载\n\n"
+          NOTES="${NOTES}| 文件 | 平台 |\n|------|------|\n"
+
+          # 列出所有支持的平台（后续会被 artifacts 覆盖）
+          for GOOS in linux darwin windows; do
+            for GOARCH in amd64 arm64; do
+              [ "$GOOS" = "windows" ] && [ "$GOARCH" = "arm64" ] && continue
+              EXT=""
+              [ "$GOOS" = "windows" ] && EXT=".exe"
+              NOTES="${NOTES}| \`media-server-${GOOS}-${GOARCH}${EXT}\` | ${GOOS}/${GOARCH} |\n"
+              NOTES="${NOTES}| \`media-cli-${GOOS}-${GOARCH}${EXT}\` | ${GOOS}/${GOARCH} |\n"
+            done
+          done
+
+          NOTES="${NOTES}\n## 🐳 Docker\n\n"
+          NOTES="${NOTES}\`\`\`\ndocker pull ghcr.io/${{ github.repository }}:${TAG}\n\`\`\`\n"
+
+          # 写入到文件（防止特殊字符截断）
+          echo -e "${NOTES}" > /tmp/release-notes.md
+          echo "--- release notes ---"
+          cat /tmp/release-notes.md
+
+      - name: Download all binary artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: /tmp/release-artifacts/
+
+      - name: Organize artifacts for release
+        run: |
+          mkdir -p /tmp/release-assets
+          find /tmp/release-artifacts -type f -name "media-*" | while read f; do
+            # 从目录结构推断原始名字
+            # 目录名是 binary-goos-goarch，文件名是 media-server 或 media-cli
+            DIRNAME=$(basename "$(dirname "$f")")
+            FILENAME=$(basename "$f")
+            # 重命名: media-server -> media-server-linux-amd64
+            BINARY_TYPE="${DIRNAME%%-*}"       # server 或 cli
+            GOOS_GOARCH="${DIRNAME#*-}"         # linux-amd64
+            EXT=""
+            if [[ "${GOOS_GOARCH}" == windows-* ]]; then
+              EXT=".exe"
+            fi
+            NEW_NAME="media-${BINARY_TYPE}-${GOOS_GOARCH}${EXT}"
+            cp "$f" "/tmp/release-assets/${NEW_NAME}"
+          done
+          ls -la /tmp/release-assets/
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: media-kernel ${{ github.ref_name }}
+          body_path: /tmp/release-notes.md
+          prerelease: ${{ contains(github.ref_name, '-beta') }}
+          files: /tmp/release-assets/*

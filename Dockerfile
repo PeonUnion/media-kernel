@@ -1,0 +1,46 @@
+# ============================================================
+# Stage 1: 构建前端
+# ============================================================
+FROM node:20-alpine AS frontend
+
+WORKDIR /build/web
+COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./
+RUN corepack enable && pnpm install --frozen-lockfile
+
+COPY web/ ./
+RUN corepack enable && pnpm build
+
+# ============================================================
+# Stage 2: 编译 Go 服务端（嵌入前端 dist）
+# ============================================================
+FROM golang:1.23-alpine AS builder
+
+RUN apk add --no-cache gcc musl-dev ca-certificates
+
+WORKDIR /build
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY cmd/ ./cmd/
+COPY internal/ ./internal/
+COPY --from=frontend /build/web/dist ./internal/web/dist/
+
+ARG VERSION=unknown
+ARG COMMIT=unknown
+RUN CGO_ENABLED=0 go build \
+    -ldflags "-X main.version=${VERSION} -X main.commit=${COMMIT}" \
+    -o /build/media-kernel \
+    ./cmd/server/
+
+# ============================================================
+# Stage 3: 最小运行镜像（服务端）
+# ============================================================
+FROM scratch
+
+# 从 builder 复制 CA 证书，使 HTTPS 请求正常工作
+COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+
+COPY --from=builder /build/media-kernel /media-kernel
+
+EXPOSE 8080
+ENTRYPOINT ["/media-kernel"]

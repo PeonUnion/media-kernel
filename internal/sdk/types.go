@@ -83,6 +83,29 @@ type ChannelsResponse struct {
 	Channels []ChannelInfo `json:"channels"`
 }
 
+// CreateAPIKeyRequest 创建 API Key 请求。
+type CreateAPIKeyRequest struct {
+	Description string `json:"description,omitempty"`
+}
+
+// CreateAPIKeyResponse 创建 API Key 响应。
+type CreateAPIKeyResponse struct {
+	APIKey      string `json:"api_key"`
+	Description string `json:"description,omitempty"`
+}
+
+// APIKeyInfo API Key 信息（列表用，不返回明文）。
+type APIKeyInfo struct {
+	ID          uint   `json:"id"`
+	Description string `json:"description,omitempty"`
+	CreatedAt   string `json:"created_at"`
+}
+
+// ListAPIKeysResponse API Key 列表响应。
+type ListAPIKeysResponse struct {
+	APIKeys []APIKeyInfo `json:"api_keys"`
+}
+
 // ErrorResponse API 错误响应。
 type ErrorResponse struct {
 	Error string `json:"error"`

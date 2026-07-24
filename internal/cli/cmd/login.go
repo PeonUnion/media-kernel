@@ -3,7 +3,6 @@ package cmd
 import (
 	"context"
 	"fmt"
-	"os"
 	"time"
 
 	"github.com/peon-union/media-kernel/internal/sdk"
@@ -41,15 +40,11 @@ Token 会自动保存在 /tmp/media-kernel/token 文件中供后续命令使用�
 			return fmt.Errorf("登录失败: %w", err)
 		}
 
-		// 保存 token 到文件
-		tokenPath := ConfigDir + "/token"
-		writeActionState("token", map[string]interface{}{
-			"token":    result.Token,
-			"username": result.Username,
-			"is_admin": result.IsAdmin,
-		})
-		// 也保存为纯文本方便其他工具使用
-		os.WriteFile(tokenPath, []byte(result.Token), 0600)
+		// 保存 token 到 CLI 配置文件
+		cfg, _ := loadCLIConfig()
+		cfg.APIURL = apiURL
+		cfg.Token = result.Token
+		saveCLIConfig(cfg)
 
 		if outputJSON {
 			data, _ := jsonMarshal(result)

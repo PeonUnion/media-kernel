@@ -130,6 +130,10 @@ func (r *Router) SetupRoutes() {
 	// 媒体生成（需要认证）
 	r.mux.HandleFunc("POST /api/v1/media/generate", r.authMiddleware.AuthenticateAPIKey(r.handleMediaGenerate))
 
+	// API Key 管理（需要认证，仅管理员）
+	r.mux.HandleFunc("POST /api/v1/apikeys", r.authMiddleware.AuthenticateAPIKey(r.handleCreateAPIKey))
+	r.mux.HandleFunc("GET /api/v1/apikeys", r.authMiddleware.AuthenticateAPIKey(r.handleListAPIKeys))
+
 	r.logger.Info("HTTP 路由已注册")
 }
 
@@ -314,6 +318,63 @@ func (r *Router) handleMediaGenerate(w http.ResponseWriter, req *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, result)
+}
+
+// handleCreateAPIKey 创建新的 API Key（需管理员权限）。
+func (r *Router) handleCreateAPIKey(w http.ResponseWriter, req *http.Request) {
+	userID, ok := req.Context().Value(auth.ContextKeyUserID).(uint)
+	if !ok {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "未认证"})
+		return
+	}
+
+	// 检查管理员权限
+	isAdmin, _ := req.Context().Value(auth.ContextKeyIsAdmin).(bool)
+	if !isAdmin {
+		// API Key 认证时 is_admin 可能未设置，需要查库
+		user, err := r.authManager.GetUser(userID)
+		if err != nil || !user.IsAdmin {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "仅管理员可创建 API Key"})
+			return
+		}
+	}
+
+	var body struct {
+		Description string `json:"description"`
+	}
+	json.NewDecoder(req.Body).Decode(&body)
+
+	apiKey, err := r.authManager.GenerateAPIKey(userID, body.Description)
+	if err != nil {
+		r.logger.Error("生成 API Key 失败", log.ErrorField(err))
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "生成 API Key 失败"})
+		return
+	}
+
+	writeJSON(w, http.StatusCreated, map[string]interface{}{
+		"api_key":     apiKey,
+		"description": body.Description,
+	})
+}
+
+// handleListAPIKeys 列出当前用户的 API Key。
+func (r *Router) handleListAPIKeys(w http.ResponseWriter, req *http.Request) {
+	userID, ok := req.Context().Value(auth.ContextKeyUserID).(uint)
+	if !ok {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "未认证"})
+		return
+	}
+
+	keys, err := r.authManager.ListAPIKeys(userID)
+	if err != nil {
+		r.logger.Error("查询 API Key 列表失败", log.ErrorField(err))
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "查询失败"})
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]interface{}{
+		"api_keys": keys,
+	})
 }
 
 func writeJSON(w http.ResponseWriter, statusCode int, data interface{}) {

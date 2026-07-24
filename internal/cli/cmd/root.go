@@ -27,11 +27,46 @@ func newSDKClient() *sdk.HTTPClient {
 	opts := []sdk.ClientOption{}
 	if apiKey != "" {
 		opts = append(opts, sdk.WithAPIKey(apiKey))
+	} else if cfgToken := loadTokenFromConfig(); cfgToken != "" {
+		opts = append(opts, sdk.WithToken(cfgToken))
 	}
 	if token != "" {
 		opts = append(opts, sdk.WithToken(token))
 	}
-	return sdk.NewHTTPClient(apiURL, opts...)
+	baseURL := apiURL
+	if cfg := loadConfigForURL(); cfg != "" {
+		baseURL = cfg
+	}
+	return sdk.NewHTTPClient(baseURL, opts...)
+}
+
+// loadTokenFromConfig 从 CLI 配置加载 token（未通过命令行指定 apiKey 时）。
+func loadTokenFromConfig() string {
+	cfg, err := loadCLIConfig()
+	if err != nil || cfg == nil {
+		return ""
+	}
+	if apiKey != "" {
+		return "" // 命令行指定了 apiKey，不使用 token
+	}
+	if cfg.APIKey != "" && apiKey == "" {
+		if token == "" {
+			return cfg.Token // 仅当命令行也未指定 token 时使用配置中的 token
+		}
+	}
+	return ""
+}
+
+// loadConfigForURL 从 CLI 配置加载 API URL。
+func loadConfigForURL() string {
+	if apiURL != "http://localhost:8080" {
+		return "" // 命令行已指定，不覆盖
+	}
+	cfg, err := loadCLIConfig()
+	if err != nil || cfg == nil || cfg.APIURL == "" {
+		return ""
+	}
+	return cfg.APIURL
 }
 
 // genActionID 生成全局唯一的 action ID。
@@ -68,11 +103,14 @@ var rootCmd = &cobra.Command{
 
 func init() {
 	// 全局持久化标志
-	rootCmd.PersistentFlags().StringVar(&cfgFile, "config", "", "配置文件路径")
+	rootCmd.PersistentFlags().StringVar(&cfgFile, "config", "", "配置文件路径（默认 ~/.config/media-kernel/config.yaml）")
 	rootCmd.PersistentFlags().StringVar(&apiURL, "api-url", "http://localhost:8080", "API 服务地址")
 	rootCmd.PersistentFlags().StringVar(&apiKey, "api-key", "", "API Key")
 	rootCmd.PersistentFlags().StringVar(&token, "token", "", "JWT Token")
 	rootCmd.PersistentFlags().BoolVar(&outputJSON, "json", false, "输出 JSON 格式")
+	// --endpoint 是 --api-url 的别名
+	rootCmd.PersistentFlags().String("endpoint", "http://localhost:8080", "API 服务地址（--api-url 的别名）")
+	rootCmd.PersistentFlags().MarkHidden("endpoint")
 }
 
 // Execute 执行根命令。

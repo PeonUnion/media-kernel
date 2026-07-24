@@ -137,73 +137,17 @@ plugins:
 
 ---
 
-## CLI 使用教程
+## 教程
 
-```bash
-# 登录
-./bin/media-cli login "密码" --api-url http://localhost:8080
+详细的使用教程已拆分到独立的文档，参见：
 
-# 搜索
-./bin/media-cli search "sunset" \
-  --channel pixabay --media-type image \
-  --api-url http://localhost:8080 --api-key "xxx"
-
-# JSON 输出（便于 AI 解析）
-./bin/media-cli search "cat" --channel pixabay --json
-
-# 下载
-./bin/media-cli download "资源ID" --type image -o ./cat.jpg
-
-# 帮助
-./bin/media-cli --help
-```
-
-### action-id 工作流
-
-每次 CLI 操作生成唯一 `action_id`，状态写入 `/tmp/media-kernel/{action_id}.json`，完成后自动清除。便于 AI Agent 追踪异步任务。
-
----
-
-## API 参考
-
-### 认证
-
-```bash
-# 登录获取 JWT Token
-curl -X POST /api/v1/auth/login \
-  -H 'Content-Type: application/json' \
-  -d '{"username":"admin","password":"你的密码"}'
-
-# 携带 Token 请求
-curl /api/v1/media/search \
-  -H "Authorization: Bearer <token>" \
-  -G --data-urlencode "channel=pixabay" \
-  --data-urlencode "media_type=image" \
-  --data-urlencode "query=cat"
-```
-
-### 端点
-
-| 方法 | 路径 | 认证 | 说明 |
-|------|------|------|------|
-| GET | `/api/v1/health` | 否 | 健康检查 |
-| POST | `/api/v1/auth/login` | 否 | 登录 |
-| GET | `/api/v1/channels` | 否 | 渠道列表（含参数定义） |
-| GET | `/api/v1/media/search` | 是 | 搜索资源 |
-| POST | `/api/v1/media/generate` | 是 | 生成内容 |
-| GET | `/media/{type}/{id}` | 否 | 资源访问（302/流式） |
-
-### 搜索参数
-
-| 参数 | 说明 |
+| 教程 | 说明 |
 |------|------|
-| channel | 渠道名称（必填） |
-| media_type | image/audio/video（必填） |
-| query | 关键词（必填） |
-| page/per_page | 分页 |
-| *自定义* | 见 channels 接口返回的 params |
-
----
+| 📖 [CLI 快速开始](docs/tutorials/cli-quickstart.md) | 安装、初始化、搜索/下载 |
+| 📖 [API 参考](docs/tutorials/api-reference.md) | 端点列表、认证、请求示例 |
+| 📖 [插件开发](docs/tutorials/plugin-development.md) | Plugin 接口、注册、最佳实践 |
+| 📖 [管理员指南](docs/tutorials/admin-setup.md) | 首次启动、API Key 管理 |
+| 📖 [SDK 使用](docs/tutorials/sdk-usage.md) | Go SDK 客户端用法 |
 
 ## Web 界面
 
@@ -224,108 +168,6 @@ curl /api/v1/media/search \
 - 结果网格：渐进加载缩略图，避免 CDN 429
 - 预览模态框：图片/音频/视频
 - API Key 管理
-
----
-
-## SDK 使用
-
-```go
-import "github.com/peon-union/media-kernel/internal/sdk"
-
-client := sdk.NewHTTPClient("http://localhost:8080",
-    sdk.WithToken("your-jwt-token"),
-)
-
-// 搜索
-result, _ := client.Search(ctx, &sdk.SearchRequest{
-    Channel: "pixabay", MediaType: "image", Query: "sunset",
-})
-
-// 生成
-result, _ := client.Generate(ctx, &sdk.GenerateRequest{
-    Channel: "openrouter", MediaType: "image", Prompt: "cat",
-})
-
-// 登录
-resp, _ := client.Login(ctx, &sdk.LoginRequest{
-    Username: "admin", Password: "your-password",
-})
-```
-
----
-
-## 插件开发
-
-### 实现 Plugin 接口
-
-```go
-package myplugin
-
-import "github.com/peon-union/media-kernel/internal/plugin"
-
-type myPlugin struct{}
-
-func New() plugin.Plugin { return &myPlugin{} }
-
-func (p *myPlugin) Init(config map[string]interface{}, logger log.Logger) error {
-    return nil
-}
-
-func (p *myPlugin) Manifest() plugin.Manifest {
-    return plugin.Manifest{
-        Name: "myplugin", Version: "1.0.0", Channel: "myplugin",
-        SupportedActions: []string{"search"},
-        SupportedMediaTypes: []string{"image"},
-        Params: []plugin.ParamDef{ // 前端自动渲染
-            {Name: "color", Label: "颜色", Type: "string"},
-        },
-    }
-}
-
-func (p *myPlugin) Execute(ctx *plugin.ActionContext, req *plugin.ActionRequest) (*plugin.ActionResult, error) {
-    fileRef, _ := ctx.Save(&media.SaveOptions{
-        Filename: "result.jpg", MIMEType: "image/jpeg",
-        SourceRefHint: "https://cdn.example.com/img.jpg",
-    })
-    return &plugin.ActionResult{Items: []plugin.ResourceItem{{
-        FileRef: plugin.FileRef{ID: fileRef.ID, Type: fileRef.Type},
-        Title: "Image",
-    }}}, nil
-}
-
-func (p *myPlugin) Shutdown() error { return nil }
-```
-
-### 注册 MediaHandler
-
-实现 `plugin.MediaHandlerProvider` 接口即可自动注册：
-
-```go
-func (p *myPlugin) MediaHandler() interface{} {
-    return &myHandler{}
-}
-
-type myHandler struct{}
-
-func (h *myHandler) Save(ctx context.Context, opts *media.SaveOptions) (string, error) {
-    return opts.SourceRefHint, nil
-}
-
-func (h *myHandler) Handle(mf *model.MediaFile, w http.ResponseWriter, r *http.Request) {
-    http.Redirect(w, r, mf.SourceRef, http.StatusFound)
-}
-```
-
-### 注册到系统
-
-在 `internal/core/kernel.go` 中添加：
-
-```go
-builtinPlugins := []plugin.Plugin{
-    pixabay.New(),
-    myplugin.New(),
-}
-```
 
 ---
 

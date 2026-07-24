@@ -16,6 +16,8 @@ const (
 	ContextKeyAPIKeyID contextKey = "api_key_id"
 	// ContextKeyUsername 上下文中的用户名键。
 	ContextKeyUsername contextKey = "username"
+	// ContextKeyIsAdmin 上下文中的管理员标记键。
+	ContextKeyIsAdmin contextKey = "is_admin"
 )
 
 // Middleware HTTP 认证中间件。
@@ -52,6 +54,7 @@ func (m *Middleware) AuthenticateAPIKey(next http.HandlerFunc) http.HandlerFunc 
 			if err == nil {
 				ctx := context.WithValue(r.Context(), ContextKeyUserID, claims.UserID)
 				ctx = context.WithValue(ctx, ContextKeyUsername, claims.Username)
+				ctx = context.WithValue(ctx, ContextKeyIsAdmin, claims.IsAdmin)
 				next(w, r.WithContext(ctx))
 				return
 			}
@@ -82,6 +85,7 @@ func (m *Middleware) OptionalAuth(next http.HandlerFunc) http.HandlerFunc {
 			if claims, err := ValidateToken(token, m.jwtSecret); err == nil {
 				ctx := context.WithValue(r.Context(), ContextKeyUserID, claims.UserID)
 				ctx = context.WithValue(ctx, ContextKeyUsername, claims.Username)
+				ctx = context.WithValue(ctx, ContextKeyIsAdmin, claims.IsAdmin)
 				next(w, r.WithContext(ctx))
 				return
 			}

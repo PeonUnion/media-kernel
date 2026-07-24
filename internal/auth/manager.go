@@ -163,6 +163,16 @@ func generateRandomPassword(length int) (string, error) {
 	return string(result), nil
 }
 
+// GetUser 根据用户 ID 查找用户。
+func (m *Manager) GetUser(id uint) (*model.User, error) {
+	return m.userRepo.FindByID(id)
+}
+
+// ListAPIKeys 列出指定用户的所有 API Key。
+func (m *Manager) ListAPIKeys(userID uint) ([]model.APIKey, error) {
+	return m.keyRepo.FindByUserID(userID)
+}
+
 // Ensure JSON encoding is used
 var _ = json.Marshal
 

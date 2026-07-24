@@ -27,6 +27,12 @@ type Service interface {
 
 	// Channels 获取可用渠道列表。
 	Channels(ctx context.Context) (*ChannelsResponse, error)
+
+	// CreateAPIKey 创建 API Key（需管理员权限）。
+	CreateAPIKey(ctx context.Context, req *CreateAPIKeyRequest) (*CreateAPIKeyResponse, error)
+
+	// ListAPIKeys 列出当前用户的 API Key。
+	ListAPIKeys(ctx context.Context) (*ListAPIKeysResponse, error)
 }
 
 // Client SDK 客户端接口（继承 Service + 认证管理）。
