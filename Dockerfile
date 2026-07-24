@@ -43,6 +43,14 @@ COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 # 二进制置于 /app 下
 COPY --from=builder /build/media-kernel /app/media-kernel
 
+# 镜像元数据 Labels
+LABEL org.opencontainers.image.title="media-kernel"
+LABEL org.opencontainers.image.description="多媒体资源插件化检索与生成系统"
+LABEL org.opencontainers.image.version="${VERSION}"
+LABEL org.opencontainers.image.revision="${COMMIT}"
+LABEL org.opencontainers.image.source="https://github.com/PeonUnion/media-kernel"
+LABEL org.opencontainers.image.licenses="GPL-3.0"
+
 # 数据目录，供用户挂载 volume
 #   docker run -v /host/data:/data ...
 #   --data-dir /data 自动创建 config/ db/ logs/ storage/
