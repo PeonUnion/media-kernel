@@ -8,6 +8,7 @@ LICENSE
 Makefile
 dev.sh
 bin/
+!bin/media-kernel-linux-*
 data/
 storage/
 logs/
