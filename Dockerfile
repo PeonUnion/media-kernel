@@ -37,6 +37,10 @@ RUN CGO_ENABLED=0 go build \
 # ============================================================
 FROM scratch
 
+# 重新声明构建参数（多阶段构建中 ARG 是 stage 作用域）
+ARG VERSION=unknown
+ARG COMMIT=unknown
+
 # 从 builder 复制 CA 证书，使 HTTPS 请求正常工作
 COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 
