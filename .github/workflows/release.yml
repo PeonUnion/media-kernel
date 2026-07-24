@@ -123,11 +123,11 @@ jobs:
           retention-days: 7
 
   # ============================================================
-  # Job 3: 构建并推送 Docker 镜像（仅 server）
+  # Job 3: 构建并推送 Docker 镜像（仅 server，复用预构建二进制）
   # ============================================================
   docker:
     name: Build Docker Image
-    needs: frontend
+    needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -138,6 +138,12 @@ jobs:
       - name: Prepare lowercase image name
         id: prep
         run: echo "image_name=${GITHUB_REPOSITORY,,}" >> $GITHUB_OUTPUT
+
+      - name: Download server binary (linux/amd64)
+        uses: actions/download-artifact@v4
+        with:
+          name: server-linux-amd64
+          path: bin/
 
       - name: Download frontend dist
         uses: actions/download-artifact@v4
@@ -158,32 +164,29 @@ jobs:
       - name: Compute Docker tags
         id: docker_tags
         run: |
-          TAG="${GITHUB_REF_NAME#v}"  # 去掉 v 前缀
+          TAG="${GITHUB_REF_NAME#v}"
           IMAGE="${{ env.REGISTRY }}/${{ steps.prep.outputs.image_name }}"
           TAGS=()
 
           if [[ "${{ github.ref_name }}" == *-beta* ]]; then
-            # 预览版：仅打精确版本标签
             TAGS+=("${IMAGE}:${{ github.ref_name }}")
           else
-            # 正式版 / Patch
-            MAJOR="${TAG%%.*}"               # 1
-            MINOR="${TAG#*.}"; MINOR="${MINOR%.*}"  # 0
-            TAGS+=("${IMAGE}:${{ github.ref_name }}")     # v1.0.0
-            TAGS+=("${IMAGE}:v${MAJOR}.${MINOR}")         # v1.0
-            TAGS+=("${IMAGE}:latest")                      # latest
+            MAJOR="${TAG%%.*}"
+            MINOR="${TAG#*.}"; MINOR="${MINOR%.*}"
+            TAGS+=("${IMAGE}:${{ github.ref_name }}")
+            TAGS+=("${IMAGE}:v${MAJOR}.${MINOR}")
+            TAGS+=("${IMAGE}:latest")
           fi
 
           echo "tags=$(IFS=,; echo "${TAGS[*]}")" >> $GITHUB_OUTPUT
-          echo "Generated tags: $(IFS=,; echo "${TAGS[*]}")"
 
       - name: Build and push Docker image
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: ./Dockerfile
+          file: ./Dockerfile.ci
           push: true
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/amd64
           tags: ${{ steps.docker_tags.outputs.tags }}
           build-args: |
             VERSION=${{ github.ref_name }}
