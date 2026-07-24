@@ -19,6 +19,8 @@ import (
 	"github.com/peon-union/media-kernel/internal/model"
 	"github.com/peon-union/media-kernel/internal/plugin"
 	"github.com/peon-union/media-kernel/internal/plugin/pixabay"
+	"github.com/peon-union/media-kernel/internal/plugin/pexels"
+	"github.com/peon-union/media-kernel/internal/plugin/unsplash"
 	"github.com/peon-union/media-kernel/internal/repository"
 	"github.com/peon-union/media-kernel/internal/router"
 	"gopkg.in/yaml.v3"
@@ -129,7 +131,11 @@ func (k *Kernel) initPlugins() error {
 		k.logger,
 	)
 
-	builtinPlugins := []plugin.Plugin{pixabay.New()}
+	builtinPlugins := []plugin.Plugin{
+		pixabay.New(),
+		pexels.New(),
+		unsplash.New(),
+	}
 	pluginConfigs := make(map[string]map[string]interface{})
 
 	for _, p := range builtinPlugins {

@@ -1,0 +1,5 @@
+# Unsplash 插件配置（示例）
+# 复制此文件为 unsplash.yaml 并填入你的 API Key
+# 注册获取: https://unsplash.com/developers
+credentials:
+  api_key: "填入你的 Unsplash Access Key"

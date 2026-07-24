@@ -1,0 +1,5 @@
+# Pexels 插件配置（示例）
+# 复制此文件为 pexels.yaml 并填入你的 API Key
+# 注册获取: https://www.pexels.com/api/
+credentials:
+  api_key: "填入你的 Pexels API Key"
